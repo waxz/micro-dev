@@ -1,0 +1,11 @@
+.venv/
+.pio-venv/
+.platformio-core/
+.pio/
+micro-bridge.toml
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/

@@ -1,0 +1,37 @@
+# Copy to micro-bridge.toml (or run ./scripts/detect_usb.py --write)
+
+[auth]
+token = "replace-with-long-random-token"
+# cf_access_id = ""
+# cf_access_secret = ""
+
+[device]
+port = ""
+vid_pid = "10c4:ea60"
+serial = "01FC0A94"
+desc = ""
+baud = 115200
+
+[agent]
+# Topology A (USB host behind cloudflared): mode = "listen", listen = "127.0.0.1:8765"
+# Topology B (VPS behind cloudflared):      mode = "connect", connect = "wss://bridge.example.com/ws"
+mode = "listen"
+listen = "127.0.0.1:8765"
+connect = ""
+ws_path = "/ws"
+
+[proxy]
+# Topology A: mode = "connect", connect = "wss://esp-lab.example.com/ws"
+# Topology B: mode = "listen",  listen = "127.0.0.1:8765"
+mode = "connect"
+listen = "127.0.0.1:8765"
+connect = "ws://127.0.0.1:8765/ws"
+ws_path = "/ws"
+rfc2217_host = "127.0.0.1"
+rfc2217_port = 2217
+control_host = "127.0.0.1"
+control_port = 2218
+
+[client]
+control = "ws://127.0.0.1:2218"
+connect = ""
