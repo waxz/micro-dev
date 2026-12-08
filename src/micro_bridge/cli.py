@@ -21,6 +21,7 @@ from micro_bridge.client import (
     run_monitor_session,
 )
 from micro_bridge.config import load_config
+from micro_bridge.detect import add_detect_args, run_detect
 from micro_bridge.proxy import BridgeProxy
 from micro_bridge.serial_port import SerialSelector, list_serial_ports
 from micro_bridge.transport import TransportConfig
@@ -337,6 +338,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_client_target_args(p_mon)
     p_mon.add_argument("--replay", type=int, default=4096, help="Recent RX bytes to replay on attach (default: 4096)")
 
+    # detect
+    p_detect = sub.add_parser(
+        "detect",
+        parents=[sub_parent],
+        help="Detect USB serial VID:PID, serial number, and write config/flags",
+    )
+    add_detect_args(p_detect)
+
     return parser
 
 
@@ -348,6 +357,9 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+
+    if args.command == "detect":
+        return run_detect(args)
 
     try:
         cfg, cfg_path = load_config(getattr(args, "config", None))

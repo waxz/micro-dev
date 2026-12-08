@@ -23,6 +23,7 @@ dev = [
 
 [project.scripts]
 micro-bridge = "micro_bridge.cli:main"
+micro-bridge-detect = "micro_bridge.detect:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/micro_bridge"]

@@ -34,13 +34,15 @@ uv pip install -e .
 
 ## Quick Start with Config File (`micro-bridge.toml`)
 
-Generate `micro-bridge.toml` from your attached USB board (auto-populates `[device]` and creates an `[auth].token` if missing):
+Generate `micro-bridge.toml` from your attached USB board without cloning the repo (auto-populates `[device]` and creates an `[auth].token` if missing):
 
 ```bash
-./scripts/detect_usb.py --write
+micro-bridge detect --write
+# Or write to a specific path (e.g. ~/.config/micro-bridge/config.toml):
+micro-bridge detect --write ~/.config/micro-bridge/config.toml
 ```
 
-Or copy [micro-bridge.example.toml](micro-bridge.example.toml) to `micro-bridge.toml` (auto-loaded from `./micro-bridge.toml`, `~/.config/micro-bridge/config.toml`, `MICRO_BRIDGE_CONFIG`, or `--config PATH`; CLI flags override config values):
+Or create `micro-bridge.toml` from [micro-bridge.example.toml](micro-bridge.example.toml) (auto-loaded from `./micro-bridge.toml`, `~/.config/micro-bridge/config.toml`, `MICRO_BRIDGE_CONFIG`, or `--config PATH`; CLI flags override config values):
 
 ```bash
 micro-bridge agent
@@ -135,6 +137,8 @@ micro-bridge monitor
 ## Useful Commands
 
 ```bash
+micro-bridge detect               # Detect USB serial VID:PID, serial, and agent flags (also: micro-bridge-detect)
+micro-bridge detect --flags-only  # Print only --vid-pid/--serial flags for scripting
 micro-bridge devices --local      # List serial ports on local machine
 micro-bridge devices              # List serial ports on remote USB agent
 micro-bridge status               # Check proxy/agent/USB link status
