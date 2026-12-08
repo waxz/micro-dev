@@ -22,6 +22,7 @@ from micro_bridge.client import (
 )
 from micro_bridge.config import load_config
 from micro_bridge.detect import add_detect_args, run_detect
+from micro_bridge.pio_cli import get_pio_hook_path, init_pio_project, run_pio_passthrough
 from micro_bridge.proxy import BridgeProxy
 from micro_bridge.serial_port import SerialSelector, list_serial_ports
 from micro_bridge.transport import TransportConfig
@@ -346,12 +347,63 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_detect_args(p_detect)
 
+    # pio
+    p_pio = sub.add_parser(
+        "pio",
+        parents=[sub_parent],
+        add_help=False,
+        help="Run PlatformIO (`pio ...`) with micro-bridge upload hook injected automatically",
+    )
+    p_pio.add_argument("pio_args", nargs=argparse.REMAINDER, help="Arguments passed directly to `pio`")
+
+    # pio-hook
+    sub.add_parser(
+        "pio-hook",
+        parents=[sub_parent],
+        help="Print the `post:...` extra_scripts spec for the installed upload hook",
+    )
+
+    # pio-init
+    p_pio_init = sub.add_parser(
+        "pio-init",
+        parents=[sub_parent],
+        help="Copy self-contained micro_bridge_upload.py into a PlatformIO project",
+    )
+    p_pio_init.add_argument("project_dir", nargs="?", default=".", help="Target PlatformIO project directory (default: .)")
+    p_pio_init.add_argument("--filename", default="micro_bridge_upload.py", help="Output script filename")
+
     return parser
 
 
+def _split_pio_passthrough(raw_argv: list[str]) -> tuple[list[str], list[str] | None]:
+    """If `pio` is the selected subcommand, preserve all trailing flags for PlatformIO."""
+    i = 0
+    while i < len(raw_argv):
+        tok = raw_argv[i]
+        if tok in ("-c", "--config"):
+            i += 2
+            continue
+        if tok.startswith("--config="):
+            i += 1
+            continue
+        if tok in ("-v", "--verbose"):
+            i += 1
+            continue
+        if tok.startswith("-"):
+            return raw_argv, None
+        if tok == "pio":
+            return raw_argv[: i + 1], raw_argv[i + 1 :]
+        return raw_argv, None
+    return raw_argv, None
+
+
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    parse_argv, passthrough_pio_args = _split_pio_passthrough(raw_argv)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(parse_argv)
+    if passthrough_pio_args is not None:
+        args.pio_args = passthrough_pio_args
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
@@ -360,6 +412,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "detect":
         return run_detect(args)
+    if args.command == "pio-hook":
+        print(f"post:{get_pio_hook_path()}")
+        return 0
+    if args.command == "pio-init":
+        try:
+            dest = init_pio_project(Path(args.project_dir), filename=args.filename)
+        except FileNotFoundError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        print(f"Wrote {dest}")
+        print(f"Add to platformio.ini: extra_scripts = post:{args.filename}")
+        return 0
 
     try:
         cfg, cfg_path = load_config(getattr(args, "config", None))
@@ -368,6 +432,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if cfg_path is not None:
         logging.getLogger(__name__).debug("Loaded config from %s", cfg_path)
+
+    if args.command == "pio":
+        try:
+            return run_pio_passthrough(args.pio_args, cfg=cfg)
+        except FileNotFoundError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
 
     handlers = {
         "agent": _cmd_agent,

@@ -6,11 +6,12 @@ Cross-platform USB serial proxy bridge for remote ESP32 development (PlatformIO 
 
 - **Symmetric WebSocket transport (`ws://` / `wss://`)**: Works behind Cloudflare Tunnel in either direction (`agent` behind `cloudflared` or `proxy` behind `cloudflared`), with Bearer token authentication, optional Cloudflare Zero Trust Access headers (`CF-Access-Client-Id` / `CF-Access-Client-Secret`), 25s heartbeat keepalive, and automatic reconnect.
 - **Cross-platform USB host agent**: Discovers and locks onto boards by port, `VID:PID`, USB serial number, or description on Linux, macOS, and Windows (`pyserial`), and recovers from ESP32-S3/C3 native USB reset re-enumeration.
-- **Native RFC 2217 server (`rfc2217://127.0.0.1:2217`)**: Forwards baudrate changes, DTR/RTS auto-reset strapping, parity/stopbits, and purge commands for `pio`, `esptool`, and `idf.py`.
-- **Fast Flash Offload (`micro-bridge flash`)**: Avoids WAN + Cloudflare RTT bottlenecks by streaming compiled `.bin` files (with SHA-256 verification) over `wss://` and executing `esptool` locally over USB at `921600`+ baud.
+- **Zero-clone PlatformIO offload (`micro-bridge pio`)**: Injects the bundled upload hook directly from the installed package (`PLATFORMIO_EXTRA_SCRIPTS`) so any standard `platformio.ini` flashes over the bridge with zero extra files.
+- **Fast Flash Offload (`micro-bridge flash`)**: Streams compiled `.bin` files (with SHA-256 verification) over `wss://` and runs `esptool` locally over USB at `921600`+ baud (avoiding WAN RTT bottlenecks and RFC 2217 DTR/RTS reset timing issues).
+- **Native RFC 2217 server (`rfc2217://127.0.0.1:2217`)**: Supports `pio device monitor`, `idf.py monitor`, and generic serial tools.
 - **Monitor Arbitration**: `micro-bridge monitor` stays attached across flashes—automatically pausing when an upload starts and resuming immediately after reset.
 
-## Installation
+## Installation (No Repo Clone Required)
 
 One-liner from GitHub (into your active virtual environment):
 
@@ -90,48 +91,43 @@ On your **Local PC** (no `cloudflared` required on laptop):
 micro-bridge agent --connect wss://bridge.example.com/ws
 ```
 
-## PlatformIO Usage
+## PlatformIO Usage (Zero Source Files Required)
 
-### Option 1: Fast Flash Offload (Recommended over Cloudflare WAN)
+### Option 1: Wrapper Command (Recommended — Zero `platformio.ini` Changes)
 
-Copy or reference `integrations/platformio/micro_bridge_upload.py`:
+Keep a completely standard `platformio.ini` (optionally set `monitor_port = rfc2217://127.0.0.1:2217`):
 
-```ini
-[env:esp32dev]
-platform = espressif32
-board = esp32dev
-framework = arduino
-extra_scripts = post:/path/to/micro_bridge_upload.py
-monitor_port = rfc2217://127.0.0.1:2217
-monitor_speed = 115200
-upload_speed = 921600
+```bash
+micro-bridge pio run -t upload
+micro-bridge monitor
 ```
 
-Then run `pio run -t upload` and `micro-bridge monitor` (or `pio device monitor`).
+`micro-bridge pio` automatically injects the bundled upload hook via `PLATFORMIO_EXTRA_SCRIPTS` and points it at your active `micro-bridge` install and `micro-bridge.toml` control port.
 
-### Option 2: Zero-Config RFC 2217
+### Option 2: Plain `pio run -t upload` / IDE Upload Button
 
-```ini
-[env:esp32dev]
-platform = espressif32
-board = esp32dev
-framework = arduino
-upload_port = rfc2217://127.0.0.1:2217
-monitor_port = rfc2217://127.0.0.1:2217
-upload_speed = 460800
-monitor_speed = 115200
+Reference the installed hook directly or copy it into your project:
+
+```bash
+# Print `post:/path/to/site-packages/micro_bridge/pio_upload.py` for platformio.ini:
+micro-bridge pio-hook
+
+# Or copy a self-contained micro_bridge_upload.py into your project directory:
+micro-bridge pio-init .
 ```
+
+Then add `extra_scripts = post:micro_bridge_upload.py` (or the `pio-hook` path) to `platformio.ini`.
+
+> **Note on `upload_port = rfc2217://...`**: `rfc2217://127.0.0.1:2217` works well for `monitor_port`, whereas `esptool` uploads over RFC 2217 can miss tight CP2104 DTR/RTS download-mode timing and suffer WAN RTT slowdown. Use `micro-bridge pio` / `micro-bridge flash` for fast, reliable uploads.
 
 ## ESP-IDF Usage
 
 ```bash
-# Universal RFC 2217 mode:
-idf.py -p rfc2217://127.0.0.1:2217 flash monitor
-
-# Or fast offload + auto-resuming monitor:
 idf.py build
 micro-bridge flash --chip esp32 0x1000 build/bootloader/bootloader.bin 0x8000 build/partition_table/partition-table.bin 0x10000 build/app.bin
 micro-bridge monitor
+# Or serial monitor via RFC 2217:
+idf.py -p rfc2217://127.0.0.1:2217 monitor
 ```
 
 ## Useful Commands
@@ -139,6 +135,9 @@ micro-bridge monitor
 ```bash
 micro-bridge detect               # Detect USB serial VID:PID, serial, and agent flags (also: micro-bridge-detect)
 micro-bridge detect --flags-only  # Print only --vid-pid/--serial flags for scripting
+micro-bridge pio run -t upload    # Run PlatformIO with bundled upload offload hook
+micro-bridge pio-hook             # Print installed `post:...` hook path
+micro-bridge pio-init [DIR]       # Copy self-contained upload hook into a PIO project
 micro-bridge devices --local      # List serial ports on local machine
 micro-bridge devices              # List serial ports on remote USB agent
 micro-bridge status               # Check proxy/agent/USB link status

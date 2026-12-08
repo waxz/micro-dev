@@ -1,16 +1,8 @@
-"""PlatformIO extra_script (post:) to offload ESP32 uploads via micro-bridge.
+"""PlatformIO SCons extra_script (post:) bundled with micro-bridge.
 
-Usage in platformio.ini:
-    [env:m5stack-grey]
-    platform = espressif32@^6.9.0
-    board = m5stack-grey
-    framework = arduino
-    extra_scripts = post:../../integrations/platformio/micro_bridge_upload.py
-    monitor_port = rfc2217://127.0.0.1:2217
-    ; Optional overrides:
-    ; custom_bridge_control = ws://127.0.0.1:2218
-    ; custom_bridge_bin = /path/to/micro-bridge
-    upload_speed = 921600
+Can be injected automatically via `micro-bridge pio run -t upload` (which sets
+PLATFORMIO_EXTRA_SCRIPTS), referenced via `micro-bridge pio-hook`, or copied into
+a project via `micro-bridge pio-init`.
 """
 
 import os
@@ -28,6 +20,9 @@ def _resolve_bridge_cmd(env):
     found = shutil.which("micro-bridge")
     if found:
         return [found]
+    bridge_py = os.environ.get("MICRO_BRIDGE_PYTHON", "")
+    if bridge_py:
+        return [bridge_py, "-m", "micro_bridge.cli"]
     return [sys.executable, "-m", "micro_bridge.cli"]
 
 
