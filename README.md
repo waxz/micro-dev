@@ -12,10 +12,24 @@ Cross-platform USB serial proxy bridge for remote ESP32 development (PlatformIO 
 
 ## Installation
 
+One-liner from GitHub (into your active virtual environment):
+
+```bash
+uv pip install git+https://github.com/waxz/micro-dev.git
+```
+
+Or install globally as a standalone CLI tool with `uv`:
+
+```bash
+uv tool install git+https://github.com/waxz/micro-dev.git
+```
+
+From a local clone (development / tests):
+
 ```bash
 uv sync --extra dev
-# Or install globally with uv:
-uv tool install .
+# Or install into an existing venv with uv pip:
+uv pip install -e .
 ```
 
 ## Quick Start with Config File (`micro-bridge.toml`)
